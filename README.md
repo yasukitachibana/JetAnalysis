@@ -93,7 +93,7 @@ conda create -c conda-forge --name [YOUR_CONDA_ENVIRONMENT_FOR_ROOT] root
 
 ### Pythia8
 
-Pythia8 is used only for the particle table (charge, mass, etc.). Use version 8.303 or later.
+Pythia8 is used only for the particle table (charge, mass, etc.). Use the latest version (8.303 or later is required).
 Older versions, e.g. 8.240, do not have f_0(500) (PID: 9000221), and the analysis stops when it is in the input data.
 
 ## Build the code
@@ -112,9 +112,9 @@ cmake ..
 make -j
 ```
 
-On Wayne State Grid, specify Pythia 8.303
+CMake looks for Pythia8 in `$PYTHIA8_DIR`. To specify it by hand
 ```
-cmake -DPYTHIA8_DIR=/wsu/el7/gnu7/pythia/8.303 ..
+cmake -DPYTHIA8_DIR=[PATH_OF_PYTHIA8] ..
 ```
 If the `build` directory was already configured with another version, remove `CMakeCache.txt` first.
 
