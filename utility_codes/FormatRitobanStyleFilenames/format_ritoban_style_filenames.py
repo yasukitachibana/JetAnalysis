@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
 import argparse
+import math
 import os
 import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 
 
 WSU_LINK_BASE = "/wsu/home/go/go54/go5410/ritoban_data_links"
 # WSU_LINK_BASE = "./test/"
+
+# Cross sections used only for ptHat bins in which no run has a valid sigmaGen
+DEFAULT_SIGMA_TABLE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "sigma_table_PbPb5020_EPS09LO.txt"
+)
+SIGMA_LINE = re.compile(r"^#\s+sigmaGen\s+(\S+)\s+sigmaErr\s+(\S+)\s*$")
 
 
 def read_tag_text(root, tag):
@@ -93,14 +101,162 @@ def write_mapping_tsv(rows, outfile, dry_run=False):
             ]) + "\n")
 
 
+# ------------------------------------------------------------
+# cross section (sigmaGen) files
+# ------------------------------------------------------------
+def read_sigma_last_line(path):
+    """(sigma, err) from the last line of a .dat file, or None if the file is truncated."""
+    with open(path, "rb") as f:
+        f.seek(max(0, os.path.getsize(path) - 1000))
+        lines = f.read().decode("ascii", "replace").rstrip().split("\n")
+    m = SIGMA_LINE.match(lines[-1])
+    if not m:
+        return None
+    try:
+        sigma, err = float(m.group(1)), float(m.group(2))
+    except ValueError:
+        return None
+    if not (math.isfinite(sigma) and math.isfinite(err) and sigma > 0):
+        return None
+    return sigma, err
+
+
+def read_sigma_table(path):
+    """Returns ({(pmin, pmax): (sigma, err)}, {setting: value})."""
+    table, settings = {}, {}
+    with open(path) as f:
+        for line in f:
+            w = line.split()
+            if not w:
+                continue
+            if w[0] == "#@":
+                settings[w[1]] = float(w[2])
+            elif not w[0].startswith("#"):
+                table[(int(w[0]), int(w[1]))] = (float(w[2]), float(w[3]))
+    return table, settings
+
+
+def check_table_settings(xml_path, settings):
+    """List of differences between a run's XML and the settings of the sigma table."""
+    root = ET.parse(xml_path).getroot()
+    text = "\n".join(root.itertext())
+    use = re.findall(r"PDF:useHardNPDF[AB]\s*=\s*(\w+)", text)
+    sets = [float(x) for x in re.findall(r"PDF:nPDFSet[AB]\s*=\s*(\d+)", text)]
+    diffs = []
+    if root.find(".//ImpParMean") is not None or any(
+            isinstance(el.tag, str) and el.tag.startswith("CustomModule") for el in root.iter()):
+        diffs.append("impact-parameter-dependent nPDF")
+    if len(use) != 2 or any(u.lower() not in ("on", "true", "1", "yes") for u in use):
+        diffs.append("nPDF is not switched on for both beams")
+    if len(sets) != 2 or any(x != settings["nPDFSet"] for x in sets):
+        diffs.append(f"nPDFSet {sets} (table: {settings['nPDFSet']:g})")
+    ecm = read_tag_text(root, "eCM")
+    if ecm is None or float(ecm) != settings["eCM"]:
+        diffs.append(f"eCM {ecm} (table: {settings['eCM']:g})")
+    return diffs
+
+
+def collect_sigma(runs, table_path):
+    """
+    runs: {(pmin, pmax): [(run_idx, dat_path, xml_path), ...]}
+    For each bin: mean of sigmaGen over the complete runs; the table only if there is none.
+    Exits if a bin gets no cross section.
+    """
+    jobs = [(key, idx, dat) for key, items in runs.items() for idx, dat, _ in items]
+    with ThreadPoolExecutor(8) as ex:
+        values = list(ex.map(lambda j: read_sigma_last_line(j[2]), jobs))
+    found, truncated = defaultdict(list), defaultdict(list)
+    for (key, idx, _), v in zip(jobs, values):
+        if v is None:
+            truncated[key].append(idx)
+        else:
+            found[key].append(v)
+
+    table, settings = read_sigma_table(table_path) if table_path else ({}, {})
+    rows, errors = [], []
+    for key in sorted(runs):
+        v = found[key]
+        if v:
+            sigma = sum(x[0] for x in v) / len(v)
+            err = math.sqrt(sum(x[1] ** 2 for x in v)) / len(v)
+            source = "runs"
+        elif key in table:
+            diffs = check_table_settings(runs[key][0][2], settings)
+            if diffs:
+                errors.append(f"[pTHat {key[0]},{key[1]}] table does not match the runs: " + "; ".join(diffs))
+                continue
+            sigma, err = table[key]
+            source = os.path.basename(table_path)
+        else:
+            errors.append(f"[pTHat {key[0]},{key[1]}] no complete run and not in the table")
+            continue
+        rows.append({
+            "key": key, "sigma": sigma, "err": err, "source": source,
+            "n_valid": len(v), "n_runs": len(runs[key]), "truncated": sorted(truncated[key]),
+        })
+    if errors:
+        print("\nERROR: no usable cross section for some bins. Nothing was written.", file=sys.stderr)
+        for e in errors:
+            print("  " + e, file=sys.stderr)
+        sys.exit(1)
+
+    n_trunc = sum(len(r["truncated"]) for r in rows)
+    print(f"\n=== Cross sections: {len(rows)} bins, {n_trunc} truncated run(s) ===")
+    for r in rows:
+        if r["truncated"]:
+            print(f"{r['key'][0]:>6} {r['key'][1]:>6}  ->  sigma = {r['sigma']:.6g} from "
+                  f"{r['source']} ({r['n_valid']}/{r['n_runs']} runs complete)")
+    return rows
+
+
+def write_sigma_files(rows, link_dir, dry_run=False):
+    """SigmaHardBin{pmin}_{pmax}.out for each bin (read by JetAnalysis) and sigma_summary.tsv."""
+    if dry_run:
+        print(f"DRY-RUN: would write {len(rows)} SigmaHardBin*.out and sigma_summary.tsv to: {link_dir}")
+        return
+    for r in rows:
+        with open(os.path.join(link_dir, "SigmaHardBin{}_{}.out".format(*r["key"])), "w") as f:
+            f.write(f"{r['sigma']!r} {r['err']!r}\n")
+    with open(os.path.join(link_dir, "sigma_summary.tsv"), "w") as f:
+        f.write("pTHatMin\tpTHatMax\tsigma\tsigmaErr\tsource\tcomplete_runs\truns\ttruncated_run_idx\n")
+        for r in rows:
+            f.write("\t".join(str(x) for x in [
+                r["key"][0], r["key"][1], repr(r["sigma"]), repr(r["err"]), r["source"],
+                r["n_valid"], r["n_runs"], ",".join(map(str, r["truncated"])) or "-",
+            ]) + "\n")
+    print(f"{len(rows)} SigmaHardBin*.out and sigma_summary.tsv written to: {link_dir}")
+
+
+def runs_from_links(link_dir, folder):
+    """Runs of an existing link directory, in the form collect_sigma() needs."""
+    runs = defaultdict(list)
+    for name in os.listdir(link_dir):
+        m = re.match(r"^JetscapeHadronListBin(\d+)_(\d+)_Run(\d+)\.out$", name)
+        if not m:
+            continue
+        dat = os.path.realpath(os.path.join(link_dir, name))
+        num = re.match(r"^jet_(\d+)_final_state_hadrons\.dat$", os.path.basename(dat))
+        if not num or not os.path.exists(dat) or os.path.dirname(dat) != os.path.realpath(folder):
+            print(f"ERROR: unexpected link target: {name} -> {dat}", file=sys.stderr)
+            sys.exit(1)
+        xml = os.path.join(folder, f"jet_Run{num.group(1)}.xml")
+        runs[(int(m.group(1)), int(m.group(2)))].append((int(m.group(3)), dat, xml))
+    if not runs:
+        print(f"ERROR: no links in {link_dir}", file=sys.stderr)
+        sys.exit(1)
+    return runs
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=(
             "Scan jet_RunX.xml, read pTHatMin/Max, create symlinks "
             "JetscapeHadronListBin{pmin}_{pmax}_Run{run_idx}.out -> jet_X_final_state_hadrons.dat, "
-            "and write ptHat summary XML + mapping table.\n\n"
+            "and write the cross section of each ptHat bin (SigmaHardBin*.out, sigma_summary.tsv), "
+            "ptHat summary XML and mapping table. See README.md in this directory.\n\n"
             "IMPORTANT: This script pre-checks that ALL target .dat files exist before creating any symlink. "
-            "If any are missing, it prints the full missing list and exits with error without creating links."
+            "If any are missing, it prints the full missing list and exits with error without creating links "
+            "(use --skip-missing to leave those runs out)."
         )
     )
     ap.add_argument(
@@ -166,6 +322,29 @@ def main():
         action="store_true",
         help="Write missing-target list into the input folder instead of link-dir when missing targets are found"
     )
+    ap.add_argument(
+        "--skip-missing",
+        action="store_true",
+        help=(
+            "Skip runs whose .dat file does not exist (e.g. jobs that never produced output) "
+            "instead of stopping. Skipped runs get no run index and are not counted in the ptHat summary; "
+            "they are listed in the missing-target TSV"
+        )
+    )
+    ap.add_argument(
+        "--sigma-table",
+        default=DEFAULT_SIGMA_TABLE,
+        help=(
+            "Table of cross sections for ptHat bins without any complete run. It is used only if "
+            "eCM and nPDF of the runs match the table (default: sigma_table_PbPb5020_EPS09LO.txt "
+            "next to this script)"
+        )
+    )
+    ap.add_argument(
+        "--sigma-only",
+        action="store_true",
+        help="Only (re)write the SigmaHardBin files for the links that already exist; links are not touched"
+    )
 
     args = ap.parse_args()
 
@@ -179,6 +358,16 @@ def main():
         link_dir = os.path.abspath(args.link_dir)
     else:
         link_dir = os.path.join(WSU_LINK_BASE, os.path.basename(folder))
+
+    if args.sigma_only:
+        print(f"Input folder : {folder}")
+        print(f"Link folder  : {link_dir}")
+        if not os.path.isdir(link_dir):
+            print(f"ERROR: not a directory: {link_dir}", file=sys.stderr)
+            sys.exit(1)
+        rows = collect_sigma(runs_from_links(link_dir, folder), args.sigma_table)
+        write_sigma_files(rows, link_dir, dry_run=args.dry_run)
+        return
 
     ensure_dir(link_dir, dry_run=args.dry_run)
 
@@ -201,6 +390,8 @@ def main():
 
     # mapping rows (write at end)
     mapping_rows = []
+
+    skipped = []  # runs without .dat (only with --skip-missing)
 
     # --------------------------------------------------------
     # scan XML files
@@ -231,6 +422,13 @@ def main():
         target_dat = os.path.join(folder, f"{base}_final_state_hadrons.dat")
 
         key = (pmin, pmax)
+
+        # skip BEFORE numbering, so that run indices stay contiguous
+        if args.skip_missing and not os.path.exists(target_dat):
+            print(f"WARNING: no .dat file, skip run: {xml_name} [pTHat {pmin},{pmax}]", file=sys.stderr)
+            skipped.append((pmin, pmax, xml_name, target_dat))
+            continue
+
         run_idx = run_counter[key]
         run_counter[key] += 1
 
@@ -307,6 +505,15 @@ def main():
             print(f"\nMissing-target list written to: {missing_path}", file=sys.stderr)
 
         sys.exit(1)
+
+    # --------------------------------------------------------
+    # cross sections (stops here, before any link is made, if a bin has none)
+    # --------------------------------------------------------
+    sigma_rows = collect_sigma(
+        {key: [(i["run_idx"], i["target_dat"], os.path.join(folder, i["xml_name"])) for i in items]
+         for key, items in planned.items()},
+        args.sigma_table,
+    )
 
     # --------------------------------------------------------
     # create symlinks
@@ -393,6 +600,24 @@ def main():
     else:
         write_ptHat_summary(run_counter, summary_path)
         print(f"\nptHat summary written to: {summary_path}")
+
+    write_sigma_files(sigma_rows, link_dir, dry_run=args.dry_run)
+
+    # --------------------------------------------------------
+    # list of skipped runs (--skip-missing)
+    # --------------------------------------------------------
+    if skipped:
+        print(f"\nSkipped {len(skipped)} run(s) without .dat file.")
+        missing_dir = folder if args.missing_in_input_folder else link_dir
+        missing_path = os.path.join(missing_dir, args.missing_list_filename)
+        if args.dry_run:
+            print(f"DRY-RUN: would write skipped-run list to: {missing_path}")
+        else:
+            with open(missing_path, "w") as f:
+                f.write("\t".join(["pTHatMin", "pTHatMax", "run_idx", "xml_name", "missing_target_dat"]) + "\n")
+                for pmin, pmax, xml_name, target_dat in sorted(skipped):
+                    f.write(f"{pmin}\t{pmax}\tskipped\t{xml_name}\t{target_dat}\n")
+            print(f"Skipped-run list written to: {missing_path}")
 
     # --------------------------------------------------------
     # write mapping table

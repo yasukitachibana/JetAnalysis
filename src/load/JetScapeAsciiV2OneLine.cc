@@ -163,7 +163,8 @@ std::shared_ptr<Particle> JetScapeAsciiV2OneLine::GetParticle()
 
 int JetScapeAsciiV2OneLine::Last()
 {
-  if (sigmaLastLine == 1)
+  // 1, 2: the file ends with a sigma line, which already closed the last event
+  if (sigmaLastLine == 1 || sigmaLastLine == 2)
   {
     // std::cout
     //     << "[JetScapeAsciiV2OneLine] "

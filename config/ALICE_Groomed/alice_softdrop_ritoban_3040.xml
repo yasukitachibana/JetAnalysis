@@ -259,7 +259,7 @@
 
   <inputFiles>
     <inputStyle>JetScapeAsciiV2OneLine</inputStyle>
-    <sigmaLastLine>1</sigmaLastLine>
+    <sigmaLastLine>2</sigmaLastLine> <!-- sigma from the files in <sigma>; the event files also end with a sigmaGen line -->
     <events>
       <head>JetscapeHadronListBin</head>
       <join>_</join>
@@ -269,6 +269,10 @@
     <divUnit>_Run</divUnit>
     <sigma>
       <pGun>0</pGun>
+      <head>SigmaHardBin</head>
+      <join>_</join>
+      <tail>.out</tail>
+      <path>na</path> <!-- na: same directory as the events -->
     </sigma>
   </inputFiles>
 

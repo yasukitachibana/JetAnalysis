@@ -62,7 +62,9 @@ void SetFile::Init(std::string m_in_name, std::string m_out_name)
 
   sigma_last_line = SetXML::Instance()->GetElementInt({"inputFiles", "sigmaLastLine"}, false);
 
-  if (sigma_last_line == 0)
+  // 0: separate sigma files, 1: last line of each event file,
+  // 2: separate sigma files, while the event files also end with a sigma line
+  if (sigma_last_line != 1)
   {
     sigma_head = SetXML::Instance()->GetElementText({"inputFiles", "sigma", "head"});
     sigma_join = SetXML::Instance()->GetElementText({"inputFiles", "sigma", "join"});
