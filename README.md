@@ -3,7 +3,7 @@
 The code to analyze Jet Observerbles for MC calculations
 
 ## Installation
-cern ROOT, FastJet and FastJet Contrib are requreid. 
+cern ROOT, Pythia8, FastJet and FastJet Contrib are requreid. 
 
 ### ROOT
 ```
@@ -91,6 +91,11 @@ conda create -c conda-forge --name [YOUR_CONDA_ENVIRONMENT_FOR_ROOT] root
     ```
 
 
+### Pythia8
+
+Pythia8 is used only for the particle table (charge, mass, etc.). Use version 8.303 or later.
+Older versions, e.g. 8.240, do not have f_0(500) (PID: 9000221), and the analysis stops when it is in the input data.
+
 ## Build the code
 
 If you use ROOT of anaconda, you first need to activate the conda environment for ROOT.
@@ -106,6 +111,12 @@ cd build
 cmake ..
 make -j
 ```
+
+On Wayne State Grid, specify Pythia 8.303
+```
+cmake -DPYTHIA8_DIR=/wsu/el7/gnu7/pythia/8.303 ..
+```
+If the `build` directory was already configured with another version, remove `CMakeCache.txt` first.
 
 ## Run the code
 
