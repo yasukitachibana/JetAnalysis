@@ -259,7 +259,10 @@
 
   <inputFiles>
     <inputStyle>JetScapeAsciiV2OneLine</inputStyle>
-    <sigmaLastLine>2</sigmaLastLine> <!-- sigma from the files in <sigma>; the event files also end with a sigmaGen line -->
+    <sigmaLastLine>2</sigmaLastLine>
+    <!-- 0: sigma from the files in <sigma>; event files have no sigmaGen line
+         1: sigma from the last line (sigmaGen) of each event file
+         2: sigma from the files in <sigma>; event files also end with a sigmaGen line -->
     <events>
       <head>JetscapeHadronListBin</head>
       <join>_</join>
