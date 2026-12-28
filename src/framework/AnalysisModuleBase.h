@@ -56,6 +56,11 @@ protected:
   virtual void CombineHist(int iv, int ir, int ijp, int ijr, int ipp, int ipr, int ip) {}
   virtual void CombineFinisher() {}
   //=========================================
+  // Receives all particles in an event, before the selection of the jet constituents.
+  // For modules that need particles which are not used in the jet reconstruction.
+  virtual void FeedParticle(std::shared_ptr<Particle> p) {}
+  virtual void ClearFedParticles() {}
+  //=========================================
   virtual std::shared_ptr<Histogram> CreateHist(std::string hist_name, int iv);
   //=========================================
   std::vector<std::shared_ptr<Histogram>> hist_list;

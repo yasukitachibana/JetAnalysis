@@ -1,0 +1,260 @@
+<?xml version="1.0"?>
+
+<!-- K0S, Lambda and AntiLambda in charged jets. Conditions follow ALICE:
+     p-Pb 5.02 TeV (arXiv:2105.04890): V0s are not used in the jet reconstruction, |eta_V0| < 0.75,
+       |eta_jet| < 0.75 - R, yields per jet and eta-phi area, pT and R(V0, jet) bin edges
+     Pb-Pb 2.76 TeV (arXiv:1511.02766): leading track pT > 5 GeV
+     0-10% (3d data: 0-5% and 5-10%) and (Lambda+AntiLambda)/2K0S: config/ExtraPythonScripts/V0InJet.py -->
+<jetAnalysis>
+
+  <mode>0</mode>  <!-- 0: w/ combine, 1: w/o combine, 2: only combine-->
+  <subtractionMethod>NaiveNegativeSub</subtractionMethod>
+
+  <!-- Jet Reconstruction-->
+  <jetReco>
+    <reconstructionMethod>NegativeReco</reconstructionMethod>
+    <jetR>
+      <Item>0.2</Item>
+      <Item>0.3</Item>
+    </jetR>
+    <chJet>1</chJet>    <!-- 0: full jet, 1: charged jet -->
+    <jetRapidity>1</jetRapidity>    <!-- 0: rapidity(Y), 1: pseudorapidity(Eta) -->
+    <!-- 0.55 for R = 0.2 and 0.45 for R = 0.3. The other two combinations are also written out: do not use 0.55 with R = 0.3 -->
+    <jetRapMin>
+      <Item>0</Item>
+      <Item>0</Item>
+    </jetRapMin>
+    <jetRapMax>
+      <Item>0.55</Item>
+      <Item>0.45</Item>
+    </jetRapMax>
+    <jetConstPtMin>0.15</jetConstPtMin>
+    <jetConstPtMax>5020</jetConstPtMax>
+    <jetPtMin>
+      <Item>20</Item>
+      <Item>30</Item>
+      <Item>40</Item>
+    </jetPtMin>
+    <jetPtMax>
+      <Item>5020</Item>
+      <Item>5020</Item>
+      <Item>5020</Item>
+    </jetPtMax>
+    <nJetEv>0</nJetEv>
+    <leading>1</leading>
+    <leadMethod>Area</leadMethod>    <!-- Const (jet constituents) or Area (inside of jet cone R) -->
+    <leadCharged>1</leadCharged> <!-- only for Area method -->
+    <leadPtMin>5</leadPtMin>    <!-- in GeV -->
+  </jetReco>
+
+  <observable>
+
+    <V0InJet>
+      <name>K0S, Lambda and AntiLambda in Charged Jets</name>
+      <chParticle>1</chParticle>    <!-- must be 1 with charged jets; V0s are selected by the module itself -->
+      <particleRapidity>1</particleRapidity>
+      <particleRapMin>
+        <Item>0.0</Item>
+      </particleRapMin>
+      <particleRapMax>
+        <Item>0.75</Item>
+      </particleRapMax>
+      <particlePtMin>
+        <Item>0</Item>
+        <Item>0.6</Item>
+        <Item>2.2</Item>
+        <Item>4.2</Item>
+      </particlePtMin>
+      <particlePtMax>
+        <Item>5020</Item>
+        <Item>1.8</Item>
+        <Item>3.7</Item>
+        <Item>12</Item>
+      </particlePtMax>
+
+      <var>
+        <!-- pT of V0s with R(V0, jet) < jetR -->
+        <pt>
+          <Item>0.6</Item>
+          <Item>1.6</Item>
+          <Item>2.2</Item>
+          <Item>2.8</Item>
+          <Item>3.7</Item>
+          <Item>5</Item>
+          <Item>8</Item>
+          <Item>12</Item>
+          <Item>20</Item>
+          <Item>40</Item>
+        </pt>
+        <!-- R(V0, jet) -->
+        <r>
+          <Item>0</Item>
+          <Item>0.05</Item>
+          <Item>0.1</Item>
+          <Item>0.15</Item>
+          <Item>0.2</Item>
+          <Item>0.3</Item>
+          <Item>0.4</Item>
+          <Item>0.6</Item>
+          <Item>0.8</Item>
+          <Item>1.1</Item>
+          <Item>1.5</Item>
+        </r>
+      </var>
+    </V0InJet>
+
+  </observable>
+
+  <inputFiles>
+    <inputStyle>JetScapeAsciiV2OneLine</inputStyle>
+    <sigmaLastLine>2</sigmaLastLine>
+    <!-- 0: sigma from the files in <sigma>; event files have no sigmaGen line
+         1: sigma from the last line (sigmaGen) of each event file
+         2: sigma from the files in <sigma>; event files also end with a sigmaGen line -->
+    <events>
+      <head>JetscapeHadronListBin</head>
+      <join>_</join>
+      <tail>.out</tail>
+    </events>
+    <divNum>-1</divNum> <!-- 0: default, 1-:  divided. -1: vector-->
+    <divUnit>_Run</divUnit>
+    <sigma>
+      <pGun>0</pGun>
+      <head>SigmaHardBin</head>
+      <join>_</join>
+      <tail>.out</tail>
+      <path>na</path> <!-- na: same directory as the events -->
+    </sigma>
+  </inputFiles>
+
+  <!-- ptHatBins -->
+  <ptHat>
+    <Item>4</Item>
+    <Item>5</Item>
+    <RunNum>7</RunNum>
+    <Item>7</Item>
+    <RunNum>39</RunNum>
+    <Item>9</Item>
+    <RunNum>13</RunNum>
+    <Item>11</Item>
+    <RunNum>25</RunNum>
+    <Item>13</Item>
+    <RunNum>25</RunNum>
+    <Item>15</Item>
+    <RunNum>25</RunNum>
+    <Item>17</Item>
+    <RunNum>15</RunNum>
+    <Item>20</Item>
+    <RunNum>22</RunNum>
+    <Item>25</Item>
+    <RunNum>33</RunNum>
+    <Item>30</Item>
+    <RunNum>50</RunNum>
+    <Item>35</Item>
+    <RunNum>25</RunNum>
+    <Item>40</Item>
+    <RunNum>26</RunNum>
+    <Item>45</Item>
+    <RunNum>23</RunNum>
+    <Item>50</Item>
+    <RunNum>15</RunNum>
+    <Item>55</Item>
+    <RunNum>12</RunNum>
+    <Item>60</Item>
+    <RunNum>8</RunNum>
+    <Item>70</Item>
+    <RunNum>14</RunNum>
+    <Item>80</Item>
+    <RunNum>7</RunNum>
+    <Item>90</Item>
+    <RunNum>7</RunNum>
+    <Item>100</Item>
+    <RunNum>7</RunNum>
+    <Item>110</Item>
+    <RunNum>7</RunNum>
+    <Item>120</Item>
+    <RunNum>7</RunNum>
+    <Item>130</Item>
+    <RunNum>7</RunNum>
+    <Item>140</Item>
+    <RunNum>7</RunNum>
+    <Item>150</Item>
+    <RunNum>7</RunNum>
+    <Item>160</Item>
+    <RunNum>7</RunNum>
+    <Item>170</Item>
+    <RunNum>7</RunNum>
+    <Item>180</Item>
+    <RunNum>7</RunNum>
+    <Item>190</Item>
+    <RunNum>7</RunNum>
+    <Item>200</Item>
+    <RunNum>7</RunNum>
+    <Item>210</Item>
+    <RunNum>7</RunNum>
+    <Item>220</Item>
+    <RunNum>7</RunNum>
+    <Item>230</Item>
+    <RunNum>7</RunNum>
+    <Item>240</Item>
+    <RunNum>7</RunNum>
+    <Item>250</Item>
+    <RunNum>7</RunNum>
+    <Item>260</Item>
+    <RunNum>7</RunNum>
+    <Item>270</Item>
+    <RunNum>7</RunNum>
+    <Item>280</Item>
+    <RunNum>7</RunNum>
+    <Item>290</Item>
+    <RunNum>7</RunNum>
+    <Item>300</Item>
+    <RunNum>7</RunNum>
+    <Item>350</Item>
+    <RunNum>7</RunNum>
+    <Item>400</Item>
+    <RunNum>7</RunNum>
+    <Item>450</Item>
+    <RunNum>7</RunNum>
+    <Item>500</Item>
+    <RunNum>7</RunNum>
+    <Item>550</Item>
+    <RunNum>7</RunNum>
+    <Item>600</Item>
+    <RunNum>7</RunNum>
+    <Item>700</Item>
+    <RunNum>7</RunNum>
+    <Item>800</Item>
+    <RunNum>7</RunNum>
+    <Item>900</Item>
+    <RunNum>7</RunNum>
+    <Item>1000</Item>
+    <RunNum>7</RunNum>
+    <Item>1100</Item>
+    <RunNum>7</RunNum>
+    <Item>1200</Item>
+    <RunNum>7</RunNum>
+    <Item>1300</Item>
+    <RunNum>7</RunNum>
+    <Item>1400</Item>
+    <RunNum>7</RunNum>
+    <Item>1500</Item>
+    <RunNum>7</RunNum>
+    <Item>1600</Item>
+    <RunNum>7</RunNum>
+    <Item>1700</Item>
+    <RunNum>7</RunNum>
+    <Item>1800</Item>
+    <RunNum>7</RunNum>
+    <Item>1900</Item>
+    <RunNum>7</RunNum>
+    <Item>2000</Item>
+    <RunNum>7</RunNum>
+    <Item>2200</Item>
+    <RunNum>7</RunNum>
+    <Item>2400</Item>
+    <RunNum>7</RunNum>
+    <Item>2510</Item>
+    <RunNum>7</RunNum>
+  </ptHat>
+</jetAnalysis>

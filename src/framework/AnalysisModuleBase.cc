@@ -71,6 +71,7 @@ int AnalysisModuleBase::Analyze(std::string input_file_name)
     std::vector<std::shared_ptr<Particle>> particle_list;
     int event_num = 0;
     jet_tag_ptr->TagEventClear();
+    ClearFedParticles();
     while (load_ptr->GetLine())
     {
 
@@ -84,6 +85,7 @@ int AnalysisModuleBase::Analyze(std::string input_file_name)
         // exit(-1);
         //**************
         EventEndMark(particle_list, event_num);
+        ClearFedParticles();
         //**************
       }
       else if (load_ptr->ValidLine())
@@ -102,6 +104,7 @@ int AnalysisModuleBase::Analyze(std::string input_file_name)
         }
         // For jet tag
         jet_tag_ptr->Feed(p);
+        FeedParticle(p);
         //**************
       }
     }
