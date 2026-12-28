@@ -1,5 +1,8 @@
 #include "JetScapeAsciiV2OneLine.h"
 
+#include <cctype>
+#include <cmath>
+
 // Register the module with the base class
 RegisterLoadFileModule<JetScapeAsciiV2OneLine> JetScapeAsciiV2OneLine::reg("JetScapeAsciiV2OneLine");
 
@@ -174,26 +177,26 @@ int JetScapeAsciiV2OneLine::Last()
   }
 }
 
-void JetScapeAsciiV2OneLine::LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err)
+bool JetScapeAsciiV2OneLine::LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err)
 {
   if (sigmaLastLine == 1)
   {
-    LoadSigmaLastLine(sigma_filename, sigma, sigma_err);
+    return LoadSigmaLastLine(sigma_filename, sigma, sigma_err);
   }
   else
   {
-    LoadSeparatedSigma(sigma_filename, sigma, sigma_err);
+    return LoadSeparatedSigma(sigma_filename, sigma, sigma_err);
   }
 }
 
-void JetScapeAsciiV2OneLine::LoadSigmaLastLine(std::string sigma_filename, double &sigma, double &sigma_err)
+bool JetScapeAsciiV2OneLine::LoadSigmaLastLine(std::string sigma_filename, double &sigma, double &sigma_err)
 {
 
   std::ifstream ifs(sigma_filename, std::ios::binary);
   if (!ifs)
   {
     std::cerr << "[JetScapeAsciiV2OneLine] Cannot open file: " << sigma_filename << std::endl;
-    return;
+    return false;
   }
 
   // Move to the end of file
@@ -202,7 +205,7 @@ void JetScapeAsciiV2OneLine::LoadSigmaLastLine(std::string sigma_filename, doubl
   if (pos <= 0)
   {
     std::cerr << "[JetScapeAsciiV2OneLine] File is empty: " << sigma_filename << std::endl;
-    return;
+    return false;
   }
 
   char c;
@@ -225,7 +228,7 @@ void JetScapeAsciiV2OneLine::LoadSigmaLastLine(std::string sigma_filename, doubl
   if (pos <= 0 && std::isspace(static_cast<unsigned char>(c)))
   {
     std::cerr << "[JetScapeAsciiV2OneLine] No non-empty line found in: " << sigma_filename << std::endl;
-    return;
+    return false;
   }
 
   // --- Step 2: Move backwards to find the previous newline to locate the line start ---
@@ -253,14 +256,27 @@ void JetScapeAsciiV2OneLine::LoadSigmaLastLine(std::string sigma_filename, doubl
 
   std::cout << "[JetScapeAsciiV2OneLine] Sigma line: " << line << std::endl;
 
-  iss >> hash >> label1 >> sigma >> label2 >> sigma_err; 
+  // A complete file ends with "# sigmaGen <value> sigmaErr <value>".
+  // If the event generation was interrupted, the last line is a particle line,
+  // which must not be interpreted as the cross section.
+  double sigma_read = 0.0, sigma_err_read = 0.0;
+  if (!(iss >> hash >> label1 >> sigma_read >> label2 >> sigma_err_read) ||
+      hash != "#" || label1 != "sigmaGen" || label2 != "sigmaErr" ||
+      !std::isfinite(sigma_read) || !std::isfinite(sigma_err_read) || sigma_read <= 0.0)
+  {
+    std::cout << "[JetScapeAsciiV2OneLine] No valid sigmaGen line at the end of: " << sigma_filename << std::endl;
+    return false;
+  }
+  sigma = sigma_read;
+  sigma_err = sigma_err_read;
 
   std::cout << "[JetScapeAsciiV2OneLine] sigmaGen = " << sigma << std::endl;
   std::cout << "[JetScapeAsciiV2OneLine] sigmaErr = " << sigma_err << std::endl;
 
+  return true;
 }
 
-void JetScapeAsciiV2OneLine::LoadSeparatedSigma(std::string sigma_filename, double &sigma, double &sigma_err)
+bool JetScapeAsciiV2OneLine::LoadSeparatedSigma(std::string sigma_filename, double &sigma, double &sigma_err)
 {
   // Read file
   std::ifstream ifs;
@@ -276,7 +292,7 @@ void JetScapeAsciiV2OneLine::LoadSeparatedSigma(std::string sigma_filename, doub
   {
     ifs.close();
     std::cout << "[JetScapeAsciiV2OneLine] " << sigma_filename << " NOT FOUND" << std::endl;
-    return;
+    return false;
   }
 
   std::string str;
@@ -287,10 +303,10 @@ void JetScapeAsciiV2OneLine::LoadSeparatedSigma(std::string sigma_filename, doub
     if (str.find("#") == std::string::npos && !str.empty())
     {
 
-      sscanf(str.data(),
-             "%lf %lf",
-             &sigma, &sigma_err);
-      break;
+      return sscanf(str.data(),
+                    "%lf %lf",
+                    &sigma, &sigma_err) >= 1;
     }
   }
+  return false;
 }

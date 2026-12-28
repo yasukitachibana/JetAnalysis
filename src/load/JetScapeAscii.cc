@@ -209,7 +209,7 @@ std::shared_ptr<Particle> JetScapeAscii::GetParticle()
   return std::make_shared<Particle>(SN, PID, Status, Status, p);
 }
 
-void JetScapeAscii::LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err)
+bool JetScapeAscii::LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err)
 {
   // Read file
   std::ifstream ifs;
@@ -225,7 +225,7 @@ void JetScapeAscii::LoadSigma(std::string sigma_filename, double &sigma, double 
   {
     ifs.close();
     std::cout << "[JetScapeAscii] " << sigma_filename << " NOT FOUND" << std::endl;
-    return;
+    return false;
   }
 
   std::string str;
@@ -236,10 +236,10 @@ void JetScapeAscii::LoadSigma(std::string sigma_filename, double &sigma, double 
     if (str.find("#") == std::string::npos && !str.empty())
     {
 
-      sscanf(str.data(),
-             "%lf %lf",
-             &sigma, &sigma_err);
-      break;
+      return sscanf(str.data(),
+                    "%lf %lf",
+                    &sigma, &sigma_err) >= 1;
     }
   }
+  return false;
 }

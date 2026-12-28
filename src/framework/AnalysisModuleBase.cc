@@ -654,18 +654,39 @@ void AnalysisModuleBase::LoadHist(int nSeq, double ptHatMin, double ptHatMax,
   }
   else
   {
+    // Runs without a valid cross section (e.g. interrupted event generation) are
+    // excluded from the average. All runs in a bin share the same ptHat range, so
+    // the average over the other runs applies to their events as well.
+    int n_valid = 0;
     for (int i_seq = 0; i_seq < nSeq; i_seq++)
     {
       std::string sigma_file_name = SetFile::Instance()->GetSigmaFileName(ptHatMin, ptHatMax, i_seq);
       std::cout << "[AnalysisModuleBase] Load Sigma File: " << sigma_file_name << std::endl;
-      double sigma_this_seq, sigma_err_this_seq;      
-      load_ptr->LoadSigma(sigma_file_name, sigma_this_seq, sigma_err_this_seq);
+      double sigma_this_seq = 0.0, sigma_err_this_seq = 0.0;
+      if (!load_ptr->LoadSigma(sigma_file_name, sigma_this_seq, sigma_err_this_seq))
+      {
+        std::cout << "[AnalysisModuleBase] WARNING: No valid sigma in " << sigma_file_name
+                  << ". Excluded from the sigma average of this ptHat bin." << std::endl;
+        continue;
+      }
+      n_valid++;
       std::cout << "[AnalysisModuleBase] Sigma[" << i_seq << "] = "<< sigma_this_seq << ", sigma error[" << i_seq << "] = "<< sigma_err_this_seq << std::endl;
       sigma += sigma_this_seq;
       sigma_err += sigma_err_this_seq * sigma_err_this_seq;     
     }
-    sigma = sigma / nSeq;
-    sigma_err = sqrt(sigma_err) / nSeq;
+    if (n_valid > 0)
+    {
+      sigma = sigma / n_valid;
+      sigma_err = sqrt(sigma_err) / n_valid;
+    }
+    else if (hist_this_bin->Nev() != 0)
+    {
+      // Events exist but cannot be weighted: stop rather than give a wrong result.
+      std::cerr << "[AnalysisModuleBase] ERROR: No valid sigma for ptHat "
+                << ptHatMin << "-" << ptHatMax << " GeV in any of " << nSeq << " run(s). Exit." << std::endl;
+      exit(-1);
+    }
+    std::cout << "[AnalysisModuleBase] Runs used for sigma: " << n_valid << "/" << nSeq << std::endl;
   }
   std::cout << "[AnalysisModuleBase] Sigma = " << sigma << ", sigma error = " << sigma_err << std::endl;
   hist_this_bin->SetSigma(sigma, sigma_err);

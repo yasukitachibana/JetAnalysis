@@ -34,7 +34,8 @@ public:
   virtual int EventEnd(){return 0;}
   virtual int ValidLine(){return 0;}
   virtual int Last(){return 1;}
-  virtual void LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err){}
+  // Returns true only when a valid cross section was read.
+  virtual bool LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err){ return false; }
   
   virtual std::shared_ptr<Particle> GetParticle(){return nullptr;}
 

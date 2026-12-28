@@ -24,7 +24,7 @@ public:
   int EventEnd();
   int ValidLine();
   int Last(){return 1;}
-  void LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err);
+  bool LoadSigma(std::string sigma_filename, double &sigma, double &sigma_err);
 
   std::shared_ptr<Particle> GetParticle();
 
