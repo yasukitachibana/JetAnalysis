@@ -11,7 +11,8 @@ The inputs are the count_* files (cross section weighted numbers of V0s and jets
 are summed over the centralities with the same weights before the division.
 Output (x_center x_low x_high value error):
   v0injet_*  K0S, Lambda, AntiLambda per jet (pt: also per area pi*R^2), same as in the C++ code
-  ratio_*    (Lambda+AntiLambda)/2K0S. "nan" if the K0S yield is not positive.
+  ratio_*    (Lambda+AntiLambda)/2K0S. Negative yields after the hole subtraction are kept,
+             so the ratio can be negative. "nan" only if the K0S yield is 0.
 """
 import glob
 import math
@@ -69,9 +70,9 @@ def main():
         ratio = []
         for k, a, b in zip(total["K0S"], total["Lambda"], total["AntiLambda"]):
             num, den = a[3] + b[3], 2 * k[3]
-            if den > 0:
+            if den != 0:
                 r = num / den
-                err = math.sqrt(a[4] ** 2 + b[4] ** 2 + (2 * r * k[4]) ** 2) / den
+                err = math.sqrt(a[4] ** 2 + b[4] ** 2 + (2 * r * k[4]) ** 2) / abs(den)
             else:
                 r = err = float("nan")
             ratio.append((k[0], k[1], k[2], r, err))

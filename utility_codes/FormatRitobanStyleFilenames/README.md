@@ -19,6 +19,8 @@ R=/rs/rs_grp_majshen/tier1/ritoban
 # 3d (alphaS = 0.425)
 python3 format_ritoban_style_filenames.py $R/PbPb2030a_170_alphaS_0p425_n7_sd_3d
 python3 format_ritoban_style_filenames.py $R/PbPb4050a_170_alphaS_0p425_n7_sd_3d --skip-missing
+# pp (3d の基準)
+python3 format_ritoban_style_filenames.py $R/ppNNPDFpthatbin
 # alphaS = 0.45: リンクはそのままで sigma ファイルだけ作る
 python3 format_ritoban_style_filenames.py $R/rmatter2030NuclEffAlphaS0p45Tc135 --sigma-only
 ```
@@ -49,7 +51,7 @@ Run の XML の `eCM` か `nPDFSet` が表と違うとき、または impact par
 
 ## 解析用 XML
 
-`config/` の `*_ritoban_<cent>.xml` が alphaS = 0.45、`*_ritoban_3d_<cent>.xml` が 3d。どちらも次の設定で sigma ファイルを読む。
+`config/` の `*_ritoban_<cent>.xml` が alphaS = 0.45、`*_ritoban_3d_<cent>.xml` が 3d、`*_ritoban_3d_pp.xml` が 3d の基準の pp(`ppNNPDFpthatbin`)。どれも次の設定で sigma ファイルを読む。
 
 | `<sigmaLastLine>` | 意味 |
 |---|---|
